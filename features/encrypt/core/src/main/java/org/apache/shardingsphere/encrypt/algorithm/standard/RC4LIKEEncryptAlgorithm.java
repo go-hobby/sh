@@ -54,6 +54,8 @@ public final class RC4LIKEEncryptAlgorithm implements EncryptAlgorithm {
     
     private String key;
     
+    private L.LikeMask likeMask;
+    
     private String id;
     
     @Override
@@ -61,6 +63,7 @@ public final class RC4LIKEEncryptAlgorithm implements EncryptAlgorithm {
         this.props = props;
         rc4Key = getKey(props);
         key = props.getProperty(RC4_KEY);
+        likeMask = L.createMask(key);
         id = String.valueOf(props.getProperty(ID_KEY));
     }
     
@@ -115,7 +118,7 @@ public final class RC4LIKEEncryptAlgorithm implements EncryptAlgorithm {
             return "";
         }
         String encryptedValue = Base64.encodeBase64String(crypt(plainText.getBytes(StandardCharsets.UTF_8)));
-        return L.likeEncrypt(plainText, key) + CIPHER_SUFFIX + encryptedValue + CIPHER_SUFFIX;
+        return L.likeEncrypt(plainText, likeMask) + CIPHER_SUFFIX + encryptedValue + CIPHER_SUFFIX;
     }
     
     @Override
@@ -130,7 +133,7 @@ public final class RC4LIKEEncryptAlgorithm implements EncryptAlgorithm {
         String encryptedValue = getEncryptedValue(cipherText);
         try {
             return new String(crypt(java.util.Base64.getDecoder().decode(encryptedValue)), StandardCharsets.UTF_8);
-        } catch (final Exception ignored) {
+        } catch (final IllegalArgumentException ignored) {
             return encryptedValue;
         }
     }

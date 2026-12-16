@@ -42,10 +42,13 @@ public final class AESEncryptLikeAlgorithmFixture implements EncryptAlgorithm {
     
     private String key;
     
+    private L.LikeMask likeMask;
+    
     @Override
     public void init(final Properties props) {
         this.props = props;
         key = props.getProperty(AES_KEY, "");
+        likeMask = key.isEmpty() ? null : L.createMask(key);
     }
     
     @Override
@@ -64,13 +67,12 @@ public final class AESEncryptLikeAlgorithmFixture implements EncryptAlgorithm {
         boolean startsWithPercent = value.startsWith("%");
         boolean endsWithPercent = value.endsWith("%");
         String likeValue = trimLikePercent(value, startsWithPercent, endsWithPercent);
-        try {
-            String result = L.likeEncrypt(likeValue, key);
-            result = startsWithPercent ? "%" + result : result;
-            return endsWithPercent ? result + "%" : result;
-        } catch (final RuntimeException ignored) {
+        if (null == key || key.isEmpty()) {
             return "";
         }
+        String result = L.likeEncrypt(likeValue, likeMask);
+        result = startsWithPercent ? "%" + result : result;
+        return endsWithPercent ? result + "%" : result;
     }
     
     private String trimLikePercent(final String value, final boolean startsWithPercent, final boolean endsWithPercent) {

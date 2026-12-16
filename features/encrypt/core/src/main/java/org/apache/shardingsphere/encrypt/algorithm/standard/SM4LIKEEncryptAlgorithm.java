@@ -18,7 +18,6 @@
 package org.apache.shardingsphere.encrypt.algorithm.standard;
 
 import lombok.Getter;
-import lombok.SneakyThrows;
 import org.apache.shardingsphere.encrypt.like.L;
 import org.apache.shardingsphere.encrypt.spi.EncryptAlgorithm;
 import org.apache.shardingsphere.encrypt.spi.EncryptAlgorithmMetaData;
@@ -28,14 +27,9 @@ import org.apache.shardingsphere.infra.algorithm.core.exception.AlgorithmInitial
 import org.apache.shardingsphere.infra.exception.ShardingSpherePreconditions;
 import org.apache.shardingsphere.infra.util.props.PropertiesBuilder;
 import org.apache.shardingsphere.infra.util.props.PropertiesBuilder.Property;
-import org.bouncycastle.jce.provider.BouncyCastleProvider;
 
-import javax.crypto.Cipher;
-import javax.crypto.spec.IvParameterSpec;
-import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
-import java.security.Security;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Objects;
@@ -64,22 +58,14 @@ public final class SM4LIKEEncryptAlgorithm implements EncryptAlgorithm {
     
     private static final Set<String> PADDINGS = new HashSet<>(Arrays.asList("PKCS5Padding", "PKCS7Padding"));
     
-    static {
-        Security.addProvider(new BouncyCastleProvider());
-    }
-    
     @Getter
     private final EncryptAlgorithmMetaData metaData = new EncryptAlgorithmMetaData(true, true, true);
     
     private Properties props;
     
-    private byte[] sm4Key;
+    private ReusableSM4Cipher sm4Cipher;
     
-    private byte[] sm4Iv;
-    
-    private String sm4ModePadding;
-    
-    private String key;
+    private L.LikeMask likeMask;
     
     private String id;
     
@@ -88,10 +74,8 @@ public final class SM4LIKEEncryptAlgorithm implements EncryptAlgorithm {
         this.props = props;
         String sm4Mode = createSm4Mode(props);
         String sm4Padding = createSm4Padding(props);
-        sm4ModePadding = "SM4/" + sm4Mode + "/" + sm4Padding;
-        sm4Key = createSm4Key(props);
-        sm4Iv = createSm4Iv(props, sm4Mode);
-        key = props.getProperty(SM4_KEY);
+        sm4Cipher = new ReusableSM4Cipher("SM4/" + sm4Mode + "/" + sm4Padding, createSm4Key(props), createSm4Iv(props, sm4Mode));
+        likeMask = L.createMask(props.getProperty(SM4_KEY));
         id = String.valueOf(props.getProperty(ID_KEY));
     }
     
@@ -135,8 +119,8 @@ public final class SM4LIKEEncryptAlgorithm implements EncryptAlgorithm {
         if (Objects.equals(plainText, "")) {
             return "";
         }
-        String encryptedValue = SM4EncryptAlgorithm.toHexString(handle(plainText.getBytes(StandardCharsets.UTF_8), Cipher.ENCRYPT_MODE));
-        return L.likeEncrypt(plainText, key) + CIPHER_SUFFIX + encryptedValue + CIPHER_SUFFIX;
+        String encryptedValue = SM4EncryptAlgorithm.toHexString(sm4Cipher.encrypt(plainText.getBytes(StandardCharsets.UTF_8)));
+        return L.likeEncrypt(plainText, likeMask) + CIPHER_SUFFIX + encryptedValue + CIPHER_SUFFIX;
     }
     
     @Override
@@ -150,8 +134,8 @@ public final class SM4LIKEEncryptAlgorithm implements EncryptAlgorithm {
         }
         String encryptedValue = getEncryptedValue(cipherText);
         try {
-            return new String(handle(SM4EncryptAlgorithm.fromHexString(encryptedValue), Cipher.DECRYPT_MODE), StandardCharsets.UTF_8);
-        } catch (final Exception ignored) {
+            return new String(sm4Cipher.decrypt(SM4EncryptAlgorithm.fromHexString(encryptedValue)), StandardCharsets.UTF_8);
+        } catch (final IllegalArgumentException | GeneralSecurityException ignored) {
             return encryptedValue;
         }
     }
@@ -159,18 +143,6 @@ public final class SM4LIKEEncryptAlgorithm implements EncryptAlgorithm {
     private String getEncryptedValue(final String value) {
         String[] parts = value.split("\\|\\^\\|");
         return parts.length > 1 ? parts[1] : value;
-    }
-    
-    @SneakyThrows(GeneralSecurityException.class)
-    private byte[] handle(final byte[] input, final int mode) {
-        Cipher cipher = Cipher.getInstance(sm4ModePadding, BouncyCastleProvider.PROVIDER_NAME);
-        SecretKeySpec secretKeySpec = new SecretKeySpec(sm4Key, "SM4");
-        if (0 == sm4Iv.length) {
-            cipher.init(mode, secretKeySpec);
-        } else {
-            cipher.init(mode, secretKeySpec, new IvParameterSpec(sm4Iv));
-        }
-        return cipher.doFinal(input);
     }
     
     @Override

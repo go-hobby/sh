@@ -56,17 +56,24 @@ public final class AESLIKEEncryptAlgorithm implements EncryptAlgorithm {
     
     private Properties props;
     
-    private byte[] secretKey;
+    private SecretKeySpec secretKey;
     
-    private String key;
+    private L.LikeMask likeMask;
+    
+    private ThreadLocal<Cipher> encryptCipher;
+    
+    private ThreadLocal<Cipher> decryptCipher;
     
     private String id;
     
     @Override
     public void init(final Properties props) {
         this.props = props;
-        key = props.getProperty(AES_KEY);
-        secretKey = getSecretKey(props, key);
+        String key = props.getProperty(AES_KEY);
+        secretKey = new SecretKeySpec(getSecretKey(props, key), "AES");
+        likeMask = L.createMask(key);
+        encryptCipher = new ThreadLocal<>();
+        decryptCipher = new ThreadLocal<>();
         id = String.valueOf(props.getProperty(ID_KEY));
     }
     
@@ -85,11 +92,18 @@ public final class AESLIKEEncryptAlgorithm implements EncryptAlgorithm {
         if (Objects.equals(plainText, "")) {
             return "";
         }
+        boolean completed = false;
         try {
-            byte[] result = getCipher(Cipher.ENCRYPT_MODE).doFinal(plainText.getBytes(StandardCharsets.UTF_8));
-            return L.likeEncrypt(plainText, key) + CIPHER_SUFFIX + Base64.getEncoder().encodeToString(result) + CIPHER_SUFFIX;
+            byte[] result = getCipher(encryptCipher, Cipher.ENCRYPT_MODE).doFinal(plainText.getBytes(StandardCharsets.UTF_8));
+            String encryptedValue = L.likeEncrypt(plainText, likeMask) + CIPHER_SUFFIX + Base64.getEncoder().encodeToString(result) + CIPHER_SUFFIX;
+            completed = true;
+            return encryptedValue;
         } catch (final GeneralSecurityException ignored) {
             return "";
+        } finally {
+            if (!completed) {
+                encryptCipher.remove();
+            }
         }
     }
     
@@ -100,9 +114,10 @@ public final class AESLIKEEncryptAlgorithm implements EncryptAlgorithm {
         }
         String encryptedValue = getEncryptedValue(EncryptValueUtils.asString(cipherValue).trim());
         try {
-            byte[] result = getCipher(Cipher.DECRYPT_MODE).doFinal(Base64.getDecoder().decode(encryptedValue));
+            byte[] result = getCipher(decryptCipher, Cipher.DECRYPT_MODE).doFinal(Base64.getDecoder().decode(encryptedValue));
             return new String(result, StandardCharsets.UTF_8);
-        } catch (final Exception ignored) {
+        } catch (final IllegalArgumentException | GeneralSecurityException ignored) {
+            decryptCipher.remove();
             return encryptedValue;
         }
     }
@@ -115,9 +130,13 @@ public final class AESLIKEEncryptAlgorithm implements EncryptAlgorithm {
         return parts.length > 1 ? parts[1] : parts[0];
     }
     
-    private Cipher getCipher(final int decryptMode) throws GeneralSecurityException {
-        Cipher result = Cipher.getInstance("AES");
-        result.init(decryptMode, new SecretKeySpec(secretKey, "AES"));
+    private Cipher getCipher(final ThreadLocal<Cipher> ciphers, final int mode) throws GeneralSecurityException {
+        Cipher result = ciphers.get();
+        if (null == result) {
+            result = Cipher.getInstance("AES");
+            result.init(mode, secretKey);
+            ciphers.set(result);
+        }
         return result;
     }
     

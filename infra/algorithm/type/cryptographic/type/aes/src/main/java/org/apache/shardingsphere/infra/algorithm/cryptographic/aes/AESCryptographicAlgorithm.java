@@ -35,21 +35,27 @@ import java.util.Properties;
  */
 public final class AESCryptographicAlgorithm implements CryptographicAlgorithm {
     
-    private CryptographicPropertiesProvider propsProvider;
+    private SecretKeySpec secretKey;
+    
+    private ThreadLocal<Cipher> encryptCipher;
+    
+    private ThreadLocal<Cipher> decryptCipher;
     
     @Override
     public void init(final Properties props) {
-        propsProvider = TypedSPILoader.getService(CryptographicPropertiesProvider.class, "DEFAULT", props);
+        CryptographicPropertiesProvider propsProvider = TypedSPILoader.getService(CryptographicPropertiesProvider.class, "DEFAULT", props);
+        secretKey = new SecretKeySpec(propsProvider.getSecretKey(), getType());
+        encryptCipher = new ThreadLocal<>();
+        decryptCipher = new ThreadLocal<>();
     }
     
     @HighFrequencyInvocation
-    @SneakyThrows(GeneralSecurityException.class)
     @Override
     public String encrypt(final Object plainValue) {
         if (null == plainValue) {
             return null;
         }
-        byte[] result = getCipher(Cipher.ENCRYPT_MODE).doFinal(String.valueOf(plainValue).getBytes(StandardCharsets.UTF_8));
+        byte[] result = doFinal(encryptCipher, Cipher.ENCRYPT_MODE, String.valueOf(plainValue).getBytes(StandardCharsets.UTF_8));
         return encode(result);
     }
     
@@ -59,13 +65,12 @@ public final class AESCryptographicAlgorithm implements CryptographicAlgorithm {
     }
     
     @HighFrequencyInvocation
-    @SneakyThrows(GeneralSecurityException.class)
     @Override
     public Object decrypt(final Object cipherValue) {
         if (null == cipherValue) {
             return null;
         }
-        byte[] result = getCipher(Cipher.DECRYPT_MODE).doFinal(decode(cipherValue.toString().trim()));
+        byte[] result = doFinal(decryptCipher, Cipher.DECRYPT_MODE, decode(cipherValue.toString().trim()));
         return new String(result, StandardCharsets.UTF_8);
     }
     
@@ -75,9 +80,29 @@ public final class AESCryptographicAlgorithm implements CryptographicAlgorithm {
     }
     
     @HighFrequencyInvocation
-    private Cipher getCipher(final int decryptMode) throws GeneralSecurityException {
-        Cipher result = Cipher.getInstance(getType());
-        result.init(decryptMode, new SecretKeySpec(propsProvider.getSecretKey(), getType()));
+    @SneakyThrows(GeneralSecurityException.class)
+    private byte[] doFinal(final ThreadLocal<Cipher> ciphers, final int mode, final byte[] value) {
+        Cipher cipher = getCipher(ciphers, mode);
+        boolean completed = false;
+        try {
+            byte[] result = cipher.doFinal(value);
+            completed = true;
+            return result;
+        } finally {
+            if (!completed) {
+                ciphers.remove();
+            }
+        }
+    }
+    
+    @HighFrequencyInvocation
+    private Cipher getCipher(final ThreadLocal<Cipher> ciphers, final int mode) throws GeneralSecurityException {
+        Cipher result = ciphers.get();
+        if (null == result) {
+            result = Cipher.getInstance(getType());
+            result.init(mode, secretKey);
+            ciphers.set(result);
+        }
         return result;
     }
     

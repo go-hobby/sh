@@ -25,6 +25,12 @@ import org.apache.shardingsphere.infra.util.props.PropertiesBuilder.Property;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -74,5 +80,37 @@ class AESCryptographicAlgorithmTest {
     @Test
     void assertDecryptNullValue() {
         assertNull(cryptographicAlgorithm.decrypt(null));
+    }
+    
+    @Test
+    void assertEncryptConcurrently() throws Exception {
+        ExecutorService executorService = Executors.newFixedThreadPool(8);
+        try {
+            List<Future<String>> futures = new ArrayList<>(64);
+            for (int i = 0; i < 64; i++) {
+                futures.add(executorService.submit(() -> (String) cryptographicAlgorithm.encrypt("test")));
+            }
+            for (Future<String> each : futures) {
+                assertThat(each.get(), is("dSpPiyENQGDUXMKFMJPGWA=="));
+            }
+        } finally {
+            executorService.shutdownNow();
+        }
+    }
+    
+    @Test
+    void assertDecryptConcurrently() throws Exception {
+        ExecutorService executorService = Executors.newFixedThreadPool(8);
+        try {
+            List<Future<String>> futures = new ArrayList<>(64);
+            for (int i = 0; i < 64; i++) {
+                futures.add(executorService.submit(() -> (String) cryptographicAlgorithm.decrypt("dSpPiyENQGDUXMKFMJPGWA==")));
+            }
+            for (Future<String> each : futures) {
+                assertThat(each.get(), is("test"));
+            }
+        } finally {
+            executorService.shutdownNow();
+        }
     }
 }
