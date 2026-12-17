@@ -112,7 +112,7 @@ public final class AESLIKEEncryptAlgorithm implements EncryptAlgorithm {
         if (null == cipherValue) {
             return null;
         }
-        String encryptedValue = getEncryptedValue(EncryptValueUtils.asString(cipherValue).trim());
+        String encryptedValue = EncryptValueUtils.extractCipherValue(EncryptValueUtils.asString(cipherValue).trim());
         try {
             byte[] result = getCipher(decryptCipher, Cipher.DECRYPT_MODE).doFinal(Base64.getDecoder().decode(encryptedValue));
             return new String(result, StandardCharsets.UTF_8);
@@ -120,14 +120,6 @@ public final class AESLIKEEncryptAlgorithm implements EncryptAlgorithm {
             decryptCipher.remove();
             return encryptedValue;
         }
-    }
-    
-    private String getEncryptedValue(final String value) {
-        if (value.length() < CIPHER_SUFFIX.length()) {
-            return value;
-        }
-        String[] parts = value.split("\\|\\^\\|");
-        return parts.length > 1 ? parts[1] : parts[0];
     }
     
     private Cipher getCipher(final ThreadLocal<Cipher> ciphers, final int mode) throws GeneralSecurityException {

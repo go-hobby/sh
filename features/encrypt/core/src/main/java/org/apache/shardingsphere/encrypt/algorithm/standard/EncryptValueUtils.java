@@ -21,6 +21,8 @@ import java.nio.charset.StandardCharsets;
 
 final class EncryptValueUtils {
     
+    private static final int DELIMITER_LENGTH = 3;
+    
     private EncryptValueUtils() {
     }
     
@@ -32,5 +34,27 @@ final class EncryptValueUtils {
             return new String((byte[]) value, StandardCharsets.UTF_8);
         }
         return value.toString();
+    }
+    
+    static String extractCipherValue(final String value) {
+        int start = findDelimiter(value, 0);
+        if (start < 0) {
+            return value;
+        }
+        int payloadStart = start + DELIMITER_LENGTH;
+        if (payloadStart >= value.length()) {
+            return value;
+        }
+        int end = findDelimiter(value, payloadStart);
+        return end < 0 ? value.substring(payloadStart) : value.substring(payloadStart, end);
+    }
+    
+    private static int findDelimiter(final String value, final int fromIndex) {
+        for (int i = value.indexOf('|', fromIndex); i >= 0 && i + 2 < value.length(); i = value.indexOf('|', i + 1)) {
+            if ('^' == value.charAt(i + 1) && '|' == value.charAt(i + 2)) {
+                return i;
+            }
+        }
+        return -1;
     }
 }

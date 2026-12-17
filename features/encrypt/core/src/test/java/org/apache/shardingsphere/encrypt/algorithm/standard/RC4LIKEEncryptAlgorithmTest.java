@@ -35,6 +35,8 @@ class RC4LIKEEncryptAlgorithmTest {
     
     private static final String ENCRYPTED = "FhpElAFJ1FJ2FJ3|^|YdTgvUXHwfpq|^|";
     
+    private static final String RAW_ENCRYPTED = "YdTgvUXHwfpq";
+    
     private final AlgorithmSQLContext algorithmSQLContext = mock(AlgorithmSQLContext.class);
     
     private EncryptAlgorithm encryptAlgorithm;
@@ -53,5 +55,10 @@ class RC4LIKEEncryptAlgorithmTest {
     @Test
     void assertDecrypt() {
         assertThat(encryptAlgorithm.decrypt(ENCRYPTED, algorithmSQLContext), is(TEXT));
+    }
+    
+    @Test
+    void assertDecryptWithoutWrapper() {
+        assertThat(encryptAlgorithm.decrypt(RAW_ENCRYPTED, algorithmSQLContext), is(TEXT));
     }
 }

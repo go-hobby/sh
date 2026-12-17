@@ -35,6 +35,8 @@ class SM4EncryptAlgorithmTest {
     
     private static final String ENCRYPTED = "36f159675b1225741ffd72bf8400b9c2|^|";
     
+    private static final String UPPER_CASE_ENCRYPTED = "36F159675B1225741FFD72BF8400B9C2|^|";
+    
     private final AlgorithmSQLContext algorithmSQLContext = mock(AlgorithmSQLContext.class);
     
     private EncryptAlgorithm encryptAlgorithm;
@@ -53,5 +55,15 @@ class SM4EncryptAlgorithmTest {
     @Test
     void assertDecrypt() {
         assertThat(encryptAlgorithm.decrypt(ENCRYPTED, algorithmSQLContext), is(TEXT));
+    }
+    
+    @Test
+    void assertDecryptUpperCaseHex() {
+        assertThat(encryptAlgorithm.decrypt(UPPER_CASE_ENCRYPTED, algorithmSQLContext), is(TEXT));
+    }
+    
+    @Test
+    void assertDecryptInvalidHex() {
+        assertThat(encryptAlgorithm.decrypt("zz|^|", algorithmSQLContext), is("zz"));
     }
 }

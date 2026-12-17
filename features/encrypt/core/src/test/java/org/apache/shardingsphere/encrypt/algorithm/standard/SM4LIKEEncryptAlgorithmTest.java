@@ -41,6 +41,8 @@ class SM4LIKEEncryptAlgorithmTest {
     
     private static final String ENCRYPTED = "FhpElAFJ1FJ2FJ3|^|36f159675b1225741ffd72bf8400b9c2|^|";
     
+    private static final String RAW_ENCRYPTED = "36f159675b1225741ffd72bf8400b9c2";
+    
     private final AlgorithmSQLContext algorithmSQLContext = mock(AlgorithmSQLContext.class);
     
     private EncryptAlgorithm encryptAlgorithm;
@@ -59,6 +61,11 @@ class SM4LIKEEncryptAlgorithmTest {
     @Test
     void assertDecrypt() {
         assertThat(encryptAlgorithm.decrypt(ENCRYPTED, algorithmSQLContext), is(TEXT));
+    }
+    
+    @Test
+    void assertDecryptWithoutWrapper() {
+        assertThat(encryptAlgorithm.decrypt(RAW_ENCRYPTED, algorithmSQLContext), is(TEXT));
     }
     
     @Test

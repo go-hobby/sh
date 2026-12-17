@@ -130,17 +130,12 @@ public final class RC4LIKEEncryptAlgorithm implements EncryptAlgorithm {
         if (cipherText.isEmpty()) {
             return "";
         }
-        String encryptedValue = getEncryptedValue(cipherText);
+        String encryptedValue = EncryptValueUtils.extractCipherValue(cipherText);
         try {
             return new String(crypt(java.util.Base64.getDecoder().decode(encryptedValue)), StandardCharsets.UTF_8);
         } catch (final IllegalArgumentException ignored) {
             return encryptedValue;
         }
-    }
-    
-    private String getEncryptedValue(final String value) {
-        String[] parts = value.split("\\|\\^\\|");
-        return parts.length > 1 ? parts[1] : value;
     }
     
     @Override

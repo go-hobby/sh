@@ -49,6 +49,10 @@ public final class SM4EncryptAlgorithm implements EncryptAlgorithm {
     
     private static final String CIPHER_SUFFIX = "|^|";
     
+    private static final char[] HEX_DIGITS = "0123456789abcdef".toCharArray();
+    
+    private static final byte[] HEX_VALUES = createHexValues();
+    
     private static final int KEY_LENGTH = 16;
     
     private static final int IV_LENGTH = 16;
@@ -153,11 +157,13 @@ public final class SM4EncryptAlgorithm implements EncryptAlgorithm {
     }
     
     static String toHexString(final byte[] bytes) {
-        StringBuilder result = new StringBuilder(bytes.length * 2);
-        for (byte each : bytes) {
-            result.append(String.format("%02x", each & 0xFF));
+        char[] result = new char[bytes.length * 2];
+        for (int i = 0; i < bytes.length; i++) {
+            int value = bytes[i] & 0xFF;
+            result[i * 2] = HEX_DIGITS[value >>> 4];
+            result[i * 2 + 1] = HEX_DIGITS[value & 0x0F];
         }
-        return result.toString();
+        return new String(result);
     }
     
     static byte[] fromHexString(final String value) {
@@ -166,8 +172,28 @@ public final class SM4EncryptAlgorithm implements EncryptAlgorithm {
         }
         byte[] result = new byte[value.length() / 2];
         for (int i = 0; i < value.length(); i += 2) {
-            result[i / 2] = (byte) Integer.parseInt(value.substring(i, i + 2), 16);
+            result[i / 2] = (byte) (decodeHex(value.charAt(i)) << 4 | decodeHex(value.charAt(i + 1)));
         }
         return result;
+    }
+    
+    private static byte[] createHexValues() {
+        byte[] result = new byte[128];
+        Arrays.fill(result, (byte) -1);
+        for (int i = 0; i < 10; i++) {
+            result['0' + i] = (byte) i;
+        }
+        for (int i = 0; i < 6; i++) {
+            result['a' + i] = (byte) (10 + i);
+            result['A' + i] = (byte) (10 + i);
+        }
+        return result;
+    }
+    
+    private static int decodeHex(final char value) {
+        if (value >= HEX_VALUES.length || HEX_VALUES[value] < 0) {
+            throw new IllegalArgumentException("Invalid hex character");
+        }
+        return HEX_VALUES[value];
     }
 }
